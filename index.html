@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a1e">
+<title>🎄 La roue des cadeaux</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roue Noël">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #fff8e7; text-align: center; overflow-x: hidden;
+    background: radial-gradient(circle at 50% 0%, #1d5c41, #0b2a1e 55%, #06150f);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: 18px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  #neige { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  h1 { font-family: Georgia, serif; font-size: clamp(1.7rem, 7vw, 2.6rem); color: #ffd66b; text-shadow: 0 3px 0 #8d1420; }
+  #zone { position: relative; width: min(100%, 62vh, 520px); flex-shrink: 0; aspect-ratio: 1; margin-top: 8px; }
+  #roue { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 12px 40px #000a; }
+  #fleche {
+    position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 2;
+    border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 38px solid #ffd66b;
+    filter: drop-shadow(0 3px 3px #0009);
+  }
+  #centre {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 24%; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+    border: 5px solid #ffd66b; background: #fff8e7; font-size: clamp(2rem, 9vw, 3rem); box-shadow: 0 4px 12px #0008;
+  }
+  button { font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .gros {
+    width: min(100%, 420px); min-height: 62px; border-radius: 20px; padding: 14px 20px;
+    font-size: 1.3rem; color: #fff; border: 3px solid #ffd66b;
+    background: linear-gradient(#f0404f, #b8121f); text-shadow: 0 2px 2px #0007;
+    box-shadow: 0 6px 0 #6d0a13, 0 10px 20px #0008;
+  }
+  .gros:active { transform: translateY(4px); box-shadow: 0 2px 0 #6d0a13; }
+  .gros.vert { background: linear-gradient(#2fa567, #16633d); box-shadow: 0 6px 0 #0b3a23, 0 10px 20px #0005; }
+  [hidden] { display: none !important; }
+  button:disabled { opacity: .5; cursor: default; }
+  .panneau { width: min(100%, 420px); background: #ffffff14; border: 2px solid #ffd66b66; border-radius: 22px; padding: 14px; }
+  .panneau h2 { font-size: 1rem; color: #ffd66b; margin-bottom: 12px; }
+  #noms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .nom {
+    min-height: 52px; border-radius: 14px; font-size: 1.1rem; color: #123524;
+    background: linear-gradient(#fffdf5, #ffe9b8); border: 2px solid #ffd66b; box-shadow: 0 4px 0 #a9791a;
+  }
+  .nom:active { transform: translateY(3px); box-shadow: 0 1px 0 #a9791a; }
+  .nom.passe { background: #cfe8d8; border-color: #6fbf8f; box-shadow: 0 4px 0 #3f7a58; }
+  .nom.exclu { background: #0004; color: #ffffffb0; border: 2px dashed #ffffff70; box-shadow: none; text-decoration: line-through; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 420px); }
+  .option { min-height: 52px; border-radius: 14px; border: 2px solid #ffd66b; background: #ffffff14; color: #fff8e7; }
+  .option[aria-pressed="true"] { background: #ffd66b; color: #3a0d12; }
+  #reset { grid-column: 1 / -1; }
+  #ordre { max-width: 420px; line-height: 1.6; }
+  .carte .gros + .gros { margin-top: 16px; font-size: 1.05rem; }
+  #popup { position: fixed; inset: 0; overflow-y: auto; background: #000b; display: none; align-items: center; justify-content: center; z-index: 4; padding: 20px; }
+  #popup.ouvert { display: flex; }
+  .carte {
+    background: #fff8e7; color: #123524; border: 6px solid #c8202f; border-radius: 24px;
+    padding: 28px 24px; width: min(100%, 380px); animation: pop .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  .carte .cadeau { font-size: 4rem; }
+  #gagnant { font-family: Georgia, serif; font-size: clamp(2.2rem, 12vw, 3.4rem); color: #c8202f; margin: 4px 0; }
+  .carte p { margin-bottom: 20px; font-size: 1.1rem; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+</style>
+</head>
+<body>
+<canvas id="neige"></canvas>
+
+<h1>🎄 La roue des cadeaux 🎁</h1>
+
+<div id="zone">
+  <div id="fleche"></div>
+  <canvas id="roue" aria-label="Roue des prénoms"></canvas>
+  <button id="centre" aria-label="Tourner la roue">🎅</button>
+</div>
+
+<button id="tourner" class="gros">Tourner la roue !</button>
+
+<div class="panneau">
+  <h2>Plus de cadeaux ? Touche un prénom pour l'exclure</h2>
+  <div id="noms"></div>
+</div>
+
+<div class="options">
+  <button class="option" id="retirer" aria-pressed="true"></button>
+  <button class="option" id="son" aria-pressed="true"></button>
+  <button class="option" id="reset">🔁 Tout recommencer</button>
+</div>
+
+<div id="ordre"></div>
+
+<button class="gros vert" id="installer" hidden>📲 Installer sur mon téléphone</button>
+
+<div id="popup" role="dialog" aria-modal="true">
+  <div class="carte">
+    <div class="cadeau">🎁</div>
+    <div id="gagnant"></div>
+    <p>C'est à toi d'ouvrir un cadeau !</p>
+    <button class="gros" id="ok">Super !</button>
+    <button class="gros vert" id="fini">C'était son dernier cadeau</button>
+  </div>
+</div>
+
+<script>
+// ===== Les prénoms : modifie ici si besoin =====
+const PRENOMS = ["Papa", "Maman", "Mamie", "Quentin", "Jade", "Soso", "Ethan"];
+
+const COULEURS = ["#c8202f", "#1f7a4a", "#e0a82e", "#8d1420", "#2e9e63", "#fff1cf", "#145236"];
+const $ = id => document.getElementById(id);
+const roue = $("roue"), ctx = roue.getContext("2d");
+
+let passes = [];   // déjà tirés pendant ce tour
+let exclus = [];   // plus de cadeaux
+let restants = [...PRENOMS];
+let ordre = [];
+let angle = 0;
+let enCours = false;
+
+function dessiner() {
+  const taille = roue.clientWidth, dpr = window.devicePixelRatio || 1;
+  roue.width = roue.height = taille * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = taille / 2, r = c - 2;
+  const liste = restants.length ? restants : ["🎄"];
+  const part = Math.PI * 2 / liste.length;
+
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(angle);
+  liste.forEach((nom, i) => {
+    const couleur = COULEURS[PRENOMS.indexOf(nom) % COULEURS.length] || COULEURS[1];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, i * part, (i + 1) * part);
+    ctx.closePath();
+    ctx.fillStyle = couleur;
+    ctx.fill();
+    ctx.strokeStyle = "#ffd66b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.rotate((i + .5) * part);
+    ctx.fillStyle = (couleur === "#fff1cf" || couleur === "#e0a82e") ? "#3a0d12" : "#fff";
+    ctx.font = `700 ${taille * .055}px Georgia, serif`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(nom, r - taille * .06, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+
+  // Guirlande de lumières sur le bord
+  ctx.beginPath();
+  ctx.arc(c, c, r - taille * .016, 0, Math.PI * 2);
+  ctx.strokeStyle = "#0b2a1e";
+  ctx.lineWidth = taille * .034;
+  ctx.stroke();
+  const clignote = Math.floor(Date.now() / 500) % 2;
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    ctx.beginPath();
+    ctx.arc(c + Math.cos(a) * (r - taille * .016), c + Math.sin(a) * (r - taille * .016), taille * .011, 0, Math.PI * 2);
+    ctx.fillStyle = (i + clignote) % 2 ? "#ffe9a3" : "#ff5a5f";
+    ctx.fill();
+  }
+}
+
+const actif = id => $(id).getAttribute("aria-pressed") === "true";
+
+// Met à jour la liste, les boutons et la roue
+function actualiser() {
+  const presents = PRENOMS.filter(n => !exclus.includes(n));
+  if (presents.every(n => passes.includes(n))) passes = [];   // nouveau tour
+  restants = presents.filter(n => !passes.includes(n));
+
+  $("noms").replaceChildren(...PRENOMS.map(nom => {
+    const b = document.createElement("button");
+    const exclu = exclus.includes(nom), passe = passes.includes(nom);
+    b.className = "nom" + (exclu ? " exclu" : passe ? " passe" : "");
+    b.textContent = (passe && !exclu ? "✓ " : "") + nom;
+    b.setAttribute("aria-pressed", exclu);
+    b.disabled = enCours;
+    b.onclick = () => {
+      exclus = exclu ? exclus.filter(n => n !== nom) : [...exclus, nom];
+      actualiser();
+    };
+    return b;
+  }));
+
+  $("retirer").textContent = actif("retirer") ? "✅ Chacun son tour" : "⬜ Chacun son tour";
+  $("son").textContent = actif("son") ? "🔊 Son activé" : "🔇 Son coupé";
+  $("tourner").disabled = $("centre").disabled = enCours || !restants.length;
+  $("reset").disabled = enCours;
+  $("tourner").textContent = restants.length ? "🎁 Tourner la roue !" : "🎄 Plus de cadeaux !";
+  $("ordre").textContent = ordre.length ? "Ordre : " + ordre.map((n, i) => `${i + 1}. ${n}`).join("  •  ") : "";
+  sauver();
+  dessiner();
+}
+
+// ===== Sons =====
+let audio;
+function bip(freq, duree, delai = 0) {
+  if (!actif("son") || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  const t = audio.currentTime + delai;
+  o.type = "triangle";
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(.15, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + duree);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + duree);
+}
+
+// ===== Tirage =====
+function hasard() {
+  const t = new Uint32Array(1);
+  crypto.getRandomValues(t);
+  return t[0] / 4294967296;
+}
+
+function tourner() {
+  if (enCours || !restants.length) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch (e) {}
+
+  enCours = true;
+  actualiser();
+
+  const n = restants.length, part = Math.PI * 2 / n;
+  const choisi = Math.floor(hasard() * n);
+  // La flèche est en haut (-90°) : on calcule l'angle d'arrêt qui met le gagnant dessous
+  const cible = -Math.PI / 2 - (choisi + .15 + hasard() * .7) * part;
+  const tour = Math.PI * 2;
+  const depart = angle;
+  const total = ((cible - depart) % tour + tour) % tour + tour * 6;
+  const duree = 5000;
+  let debut, dernier = null;
+
+  function image(t) {
+    debut = debut ?? t;
+    const p = Math.min((t - debut) / duree, 1);
+    angle = depart + total * (1 - Math.pow(1 - p, 4));
+    const sous = Math.floor((((-Math.PI / 2 - angle) % tour + tour) % tour) / part);
+    if (dernier !== null && sous !== dernier) bip(900, .04);
+    dernier = sous;
+    dessiner();
+    if (p < 1) requestAnimationFrame(image);
+    else gagne(restants[choisi]);
+  }
+  requestAnimationFrame(image);
+}
+
+function gagne(nom) {
+  ordre.push(nom);
+  $("gagnant").textContent = nom;
+  $("popup").classList.add("ouvert");
+  [523, 659, 784, 1047].forEach((f, i) => bip(f, .35, i * .13));
+}
+
+function fermer(dernierCadeau) {
+  const nom = ordre[ordre.length - 1];
+  $("popup").classList.remove("ouvert");
+  if (dernierCadeau) exclus.push(nom);
+  else if (actif("retirer")) passes.push(nom);
+  enCours = false;
+  actualiser();
+}
+
+function recommencer() {
+  passes = [];
+  exclus = [];
+  ordre = [];
+  actualiser();
+}
+
+// Garde la partie en cours si la page est rechargée
+function sauver() {
+  try { localStorage.setItem("roueNoel", JSON.stringify({ passes, exclus, ordre })); } catch (e) {}
+}
+try {
+  const s = JSON.parse(localStorage.getItem("roueNoel"));
+  if (s) {
+    passes = s.passes || [];
+    exclus = s.exclus || [];
+    ordre = s.ordre || [];
+  }
+} catch (e) {}
+
+$("tourner").onclick = $("centre").onclick = tourner;
+$("ok").onclick = () => fermer(false);
+$("fini").onclick = () => fermer(true);
+$("reset").onclick = recommencer;
+["retirer", "son"].forEach(id => $(id).onclick = () => {
+  $(id).setAttribute("aria-pressed", !actif(id));
+  if (id === "retirer" && !actif(id)) passes = [];
+  actualiser();
+});
+
+// ===== Neige =====
+const neige = $("neige"), nx = neige.getContext("2d");
+let flocons = [];
+function taillerNeige() {
+  neige.width = innerWidth;
+  neige.height = innerHeight;
+  flocons = Array.from({ length: Math.min(90, Math.floor(innerWidth / 8)) }, () => ({
+    x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: 1 + Math.random() * 2.5, v: .3 + Math.random()
+  }));
+}
+function neiger() {
+  nx.clearRect(0, 0, neige.width, neige.height);
+  nx.fillStyle = "#ffffffaa";
+  for (const f of flocons) {
+    f.y += f.v;
+    f.x += Math.sin(f.y / 40) * .4;
+    if (f.y > neige.height) f.y = -5;
+    nx.beginPath();
+    nx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    nx.fill();
+  }
+  requestAnimationFrame(neiger);
+}
+
+addEventListener("resize", () => { taillerNeige(); dessiner(); });
+setInterval(() => { if (!enCours) dessiner(); }, 500);
+taillerNeige();
+neiger();
+actualiser();
+
+// ===== Installation sur le téléphone =====
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+let invite;
+addEventListener("beforeinstallprompt", e => {   // Android / Chrome
+  e.preventDefault();
+  invite = e;
+  $("installer").hidden = false;
+});
+$("installer").onclick = async () => {
+  $("installer").hidden = true;
+  await invite.prompt();
+};
+addEventListener("appinstalled", () => $("installer").hidden = true);
+</script>
+</body>
+</html>
